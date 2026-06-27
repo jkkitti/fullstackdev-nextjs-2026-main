@@ -1,0 +1,43 @@
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+import { getSupabaseConfig } from './supabase-env'
+
+export async function createClient() {
+  const cookieStore = await cookies()
+  const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig()
+
+  return createServerClient(
+    supabaseUrl,
+    supabaseAnonKey,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            )
+          } catch {
+            // Server Components cannot set cookies; middleware handles refresh.
+          }
+        },
+      },
+    }
+  )
+}
+
+export async function getServerUser() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser()
+
+  if (error) {
+    return null
+  }
+
+  return user
+}
